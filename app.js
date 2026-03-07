@@ -1,47 +1,78 @@
-'use strict';
+let tareas = [];
+let filtroActual = 'all';
 
-// Declaración de utilidades y referencias
-const $ = (sel, root = document) => root.querySelector(sel);
-const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+const dom = {
+  form: document.getElementById('formTarea'),
+  input: document.getElementById('inputTitulo'),
+  select: document.getElementById('selectTag'),
+  lista: document.getElementById('listaTareas'),
+  buscar: document.getElementById('inputBuscar'),
+  btnLimpiar: document.getElementById('btnLimpiarBuscar'),
+  filtros: document.getElementById('filtrosContenedor'),
+  empty: document.getElementById('emptyState'),
+  statTotal: document.getElementById('statTotal'),
+  statVisibles: document.getElementById('statVisibles'),
+  statFavs: document.getElementById('statFavs')
+};
 
-const estadoUI = $('#estadoUI');
-const setEstado = (msg) => { estadoUI.textContent = msg; };
-setEstado('Listo');
+function render() {
+  const query = dom.buscar.value.toLowerCase();
+  const tareasFiltradas = tareas.filter(t => {
+    const coincideTexto = t.titulo.toLowerCase().includes(query);
+    const coincideFiltro = filtroActual === 'all' ? true : filtroActual === 'fav' ? t.esFavorita : t.categoria === filtroActual;
+    return coincideTexto && coincideFiltro;
+  });
 
-const btnCambiar = $('#btnCambiarMensaje');
-const titulo  = $('#tituloPrincipal');
-const subtitulo  = $('#subtitulo');
+  dom.lista.innerHTML = '';
+  dom.empty.classList.toggle('is-hidden', tareasFiltradas.length > 0);
 
-// Manejador de el Evento click del boton
-btnCambiar.addEventListener('click', () => {
-    const alt = titulo.dataset.alt === '1';
+  tareasFiltradas.forEach(t => {
+    const li = document.createElement('li');
+    li.className = `card ${t.completada ? 'is-completed' : ''}`;
+    li.dataset.id = t.id;
+    li.innerHTML = `
+      <div><span class="badge">${t.categoria}</span><p style="margin:5px 0">${t.titulo}</p></div>
+      <div>
+        <button class="icon" data-action="fav">${t.esFavorita ? '❤️' : '🤍'}</button>
+        <button class="icon" data-action="done">✅</button>
+        <button class="icon danger" data-action="del">🗑️</button>
+      </div>`;
+    dom.lista.appendChild(li);
+  });
+  dom.statTotal.textContent = tareas.length;
+  dom.statVisibles.textContent = tareasFiltradas.length;
+  dom.statFavs.textContent = tareas.filter(t => t.esFavorita).length;
+}
 
-    titulo.textContent = alt
-    ? 'haz sido troleado por JavaScript'
-    : 'Bienvenido a la aplicacion del ejemplo';
-
-    subtitulo.textContent = alt
-    ?'sorpresa este es un mensaje alternativo'
-    :'esta es ua aplicacion sencilla para mostrar la manipulacion del DOM';
-
-    titulo.dataset.alt = alt ? '0' : '1';
-    setEstado('Textos actulizados');
+dom.form.addEventListener('submit', (e) => {
+  e.preventDefault();
+  if (!dom.input.value.trim()) return;
+  tareas.push({ id: Date.now(), titulo: dom.input.value.trim(), categoria: dom.select.value, esFavorita: false, completada: false });
+  dom.input.value = '';
+  render();
 });
 
-// Manejador del evento mouseover de los articulos
-const listaArticulos =$('#listaArticulos');
+dom.lista.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-action]');
+  if (!btn) return;
+  const id = Number(btn.closest('.card').dataset.id);
+  const index = tareas.findIndex(t => t.id === id);
+  const accion = btn.dataset.action;
+  if (accion === 'del') tareas.splice(index, 1);
+  else if (accion === 'fav') tareas[index].esFavorita = !tareas[index].esFavorita;
+  else if (accion === 'done') tareas[index].completada = !tareas[index].completada;
+  render();
+});
 
-    listaArticulos.addEventListener('mouseover', (e) => { 
-        const card = e.target.closest('.card');
-        if (!card) return;
-        card.classList.add('is-highligth');
-    });
+dom.filtros.addEventListener('click', (e) => {
+  const chip = e.target.closest('.chip');
+  if (!chip) return;
+  document.querySelectorAll('.chip').forEach(c => c.classList.remove('is-active'));
+  chip.classList.add('is-active');
+  filtroActual = chip.dataset.filter;
+  render();
+});
 
-// Manejador del evento mouseover de los articulos
-
-    listaArticulos.addEventListener('mouseout', (e)=> {
-        const card = e.target.closest('.card');
-        if (!card) return;
-        card.classList.remove('is-highligth');
-    });
- 
+dom.buscar.addEventListener('input', render);
+dom.btnLimpiar.addEventListener('click', () => { dom.buscar.value = ''; render(); });
+render();
